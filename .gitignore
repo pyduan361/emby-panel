@@ -1,0 +1,10 @@
+# 运行时数据：含 Emby API Key 与面板密码哈希，绝对不要提交
+data/
+config.json
+state.json
+*.log
+__pycache__/
+*.pyc
+.DS_Store
+venv/
+.venv/
