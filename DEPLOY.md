@@ -32,7 +32,7 @@ cd /root/emby-panel
 sudo sh deploy/install.sh
 ```
 
-脚本会：装到 `/opt/emby-panel`、注册 systemd 服务、开机自启、立刻启动，并打印访问地址。
+脚本会：预检 Python 3.8+、必需文件与后端语法，装到 `/opt/emby-panel`、注册 systemd 服务、开机自启，核验服务运行状态后打印访问地址。源目录与安装目录必须独立，不得相同或互相嵌套。
 
 > **OpenWrt 软路由没有 systemd**：用 `nohup python3 emby_panel.py --host 0.0.0.0 --port 8097 &`，
 > 或写成 procd 服务；python3 用 `opkg install python3` 安装。
@@ -51,6 +51,12 @@ curl -s http://127.0.0.1:8097/api/session
 1. **设置面板登录密码**（公网暴露前必须做，否则等于把 Emby 管理员权限交给全网）
 2. 设置页填 Emby 地址：**`http://127.0.0.1:8096`**（面板和 Emby 同机时）和 API Key
 3. 点「测试连接」→ 保存
+
+### v1.3.0 用户自助入口
+
+用户打开 `https://你的面板地址/#/account`，或从登录、注册页进入「用户账号中心」，使用自己的 Emby 用户名和密码查看到期、配额、提醒、兑换续期码及修改密码。管理员面板登录与用户自助登录互相独立。
+
+管理员在「用户管理」设置并发上限、续期和生成续期码，在「设置 → 到期提醒 / 通知」配置提醒与可选 HTTPS Webhook。将含欢迎语、Emby 地址及客户端链接的邀请码交给用户后，注册页会显示对应引导。
 
 ## 第 3 步：路由器端口映射
 
@@ -74,12 +80,14 @@ curl -s http://127.0.0.1:8097/api/session
 公网暴露 = 全世界都能扫描到你的端口，所以：
 
 1. **面板密码必须强**（12 位以上、字母+数字+符号），它是唯一一道门。
-2. **用不到就关闭注册通道**：设置页「注册通道」关掉，只留邀请码由你临时打开。
-3. **强烈建议上 HTTPS**：HTTP 明文传输，面板密码会以明文经过运营商和中间节点。
+2. **按需开放注册**：设置页可关闭注册通道；邀请码可以带欢迎说明、服务器地址及客户端链接。
+3. **保护用户自助入口**：用户账号中心使用 Emby 凭据登录；管理员创建的随机密码只在生成后显示一次，请用可信方式交付。
+4. **强烈建议上 HTTPS**：HTTP 明文传输，面板密码会以明文经过运营商和中间节点。
    - 有域名：用 [deploy/Caddyfile.example](Caddyfile.example) 跑 Caddy，自动申请免费证书（需映射 80/443）。
    - 没域名：用下面的 Cloudflare Tunnel 方案，自带 HTTPS。
-4. **定期升级**：面板代码在 `emby-panel/`，更新就是覆盖文件后 `systemctl restart emby-panel`。
-5. 建议改掉默认端口 8097 → 28097 之类，减少被扫描。
+5. **Webhook 按密钥管理**：仅配置可信 HTTPS 接收端；设置 API 不会回显 URL，留空保存其他提醒项不会覆盖原值，需勾选清除才能删除。
+6. **定期升级**：面板代码在 `emby-panel/`，用包内 `deploy/upgrade.sh` 保留 `data/` 并更新程序（包含 `admin_features.py`）。
+7. 建议改掉默认端口 8097 → 28097 之类，减少被扫描。
 
 ## 备选方案：Cloudflare Tunnel（不需要公网 IP，自带 HTTPS）
 
@@ -146,21 +154,38 @@ v1.1 起：请求超时从 25 秒降到 8 秒、概览 6 个接口并行请求�
 
 ## 升级到新版（不影响数据）
 
-把新版 `emby-panel` 目录传到小主机，在**新版目录**里执行：
+把完整新版 `emby-panel` 目录传到小主机的独立位置，例如 `/root/emby-panel-v1.3.0`。不要直接覆盖 `/opt/emby-panel` 后原地运行升级，也不要把新版放在安装目录的 `public/` 或 `data/` 中。在**新版目录**里执行：
 
 ```bash
 sudo sh deploy/upgrade.sh
+# 自定义安装目录时：
+# sudo env APP_DIR=/实际安装目录 sh deploy/upgrade.sh
 ```
 
-脚本会：备份旧程序到 `/opt/emby-panel.bak-时间戳` → 覆盖程序文件 → **保留 `data/`** → 重启服务。
+脚本会依次执行：
+
+1. 解析源、目标真实路径，拒绝相同或互相嵌套的目录；检查新版必需文件可读及后端语法。
+2. 在安装目录的临时目录完整暂存新版；任何复制失败都会退出，现有程序尚未替换。
+3. 将旧程序备份到 `/opt/emby-panel.bak-时间戳.随机后缀`，不备份或修改 `data/`；备份失败会停止更新。
+4. 替换程序文件，先移动旧 `public/` 再移入完整新目录；新目录移入失败会尝试恢复旧页面，并明确报告错误。
+5. 重启已有 systemd 服务并核验运行状态。没有对应服务时，只报告文件更新完成，必须手动重启和检查。
+
+文件替换或重启失败时，脚本不会报告启动成功；请按输出中的备份路径恢复程序。此升级过程不是整个程序目录的原子切换，更新期间请避免操作面板。`data/` 始终保留，程序备份不代替独立的数据备份。
 
 回滚：
 
 ```bash
+# 替换成升级脚本实际输出的备份目录：
+BACKUP_DIR=/opt/emby-panel.bak-实际时间戳和后缀
 systemctl stop emby-panel
-cp -r /opt/emby-panel.bak-<时间戳>/* /opt/emby-panel/
+cp -R "$BACKUP_DIR/." /opt/emby-panel/
 systemctl start emby-panel
+systemctl is-active emby-panel
 ```
 
 升级后打开「设置 → 连接诊断」，能看到 TCP、公开接口、API Key、用户列表每一步的耗时与结果，
 以后排查连不上/加载慢的问题一眼就能定位。
+
+### 本轮检查范围
+
+功能检查包含全流程 Mock Emby 回归、续期与通知专项，以及前端静态 QA；实际通过项数以当次测试输出为准。安装与升级脚本本轮完成静态审查，尚未在目标 Linux/systemd 主机执行演练；性能测试结果单独记录。部署后还需核对 `systemctl is-active emby-panel`、`/api/session`、管理员登录、用户自助入口及 Emby 连接诊断。
