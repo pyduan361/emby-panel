@@ -1,0 +1,36 @@
+name: release
+
+# 打 tag 时自动发布 Release：说明取 RELEASE-2.1.0.md，附件挂仓库根目录的发布包。
+# 已存在同名 Release 时直接跳过，重复触发不会覆盖。
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Create release if absent
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG 已存在，跳过"
+            exit 0
+          fi
+          ASSETS=()
+          [ -f emby-panel-2.1.0.tar.gz ] && ASSETS+=("emby-panel-2.1.0.tar.gz")
+          gh release create "$TAG" \
+            --title "Emby 管理面板 ${TAG#v}" \
+            --notes-file RELEASE-2.1.0.md \
+            "${ASSETS[@]}"
+          echo "已发布 $TAG"
