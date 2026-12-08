@@ -1,0 +1,13 @@
+# 把 panel.example.com 换成你自己的域名，并在 DNS 里把 A 记录指向家里的公网 IP。
+# 然后：caddy run --config Caddyfile
+#
+# 前提：路由器把外网 80/443 映射到本机 80/443（Caddy 会自动申请 Let's Encrypt 证书）
+panel.example.com {
+    reverse_proxy 127.0.0.1:8097
+
+    # 想要额外一层账号密码保护（和面板自己的登录独立），取消注释：
+    # basicauth {
+    #     admin $2a$14$xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+    #     # 生成方式：caddy hash-password --plaintext '你的密码'
+    # }
+}

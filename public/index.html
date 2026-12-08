@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>Emby 管理面板</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%237c5cff'/%3E%3Cpath d='M26 18l16 14-16 14z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/style.css">
+<style>
+  /* 首屏占位：脚本 defer 并行下载，先画出骨架，避免大片白屏 */
+  .boot-paint{display:flex;align-items:center;justify-content:center;min-height:80vh;font:15px/1.6 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;color:#8a8f9c}
+  .boot-paint i{width:7px;height:7px;border-radius:50%;background:currentColor;margin-right:7px;opacity:.4;animation:bp 1s infinite}
+  .boot-paint i:nth-child(2){animation-delay:.15s}
+  .boot-paint i:nth-child(3){animation-delay:.3s}
+  @keyframes bp{0%,100%{opacity:.25;transform:translateY(0)}50%{opacity:.9;transform:translateY(-3px)}}
+</style>
+</head>
+<body>
+<div id="app"><div class="boot-paint"><i></i><i></i><i></i><span>正在加载面板…</span></div></div>
+<div id="modal-root"></div>
+<div id="toast-root"></div>
+<script src="/app.js" defer></script>
+<script src="/views.js" defer></script>
+<script src="/views_v2.js" defer></script>
+<script src="/admin_features.js" defer></script>
+<script defer>document.addEventListener('DOMContentLoaded', function () { App.boot(); });</script>
+</body>
+</html>
