@@ -1,5 +1,9 @@
 # Emby 管理面板
 
+[![version](https://img.shields.io/badge/version-2.1.0-blue)](https://github.com/pyduan361/emby-panel/tags)
+[![python](https://img.shields.io/badge/python-3.8%2B-3776AB)](https://www.python.org/)
+[![dependencies](https://img.shields.io/badge/dependencies-none-success)](README.md)
+
 **当前版本 v2.1.0** · 面向付费运营的一体化 Emby 面板
 
 一个零依赖（Python 3 标准库）的 Emby 运营面板：用户管理、邀请码注册、媒体库、会话统计、
